@@ -1,5 +1,6 @@
 name: golangci-lint
 on:
+  workflow_dispatch:
   push:
     branches:
     - master
@@ -29,3 +30,28 @@ jobs:
       with:
         # Optional: version of golangci-lint to use in form of v1.2 or v1.2.3 or `latest` to use the latest version
         version: v2.12.2
+  full-validation:
+    name: Full Linux validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+    - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+      with:
+        go-version: '1.26'
+        cache: false
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      with:
+        node-version: '22'
+    - name: Test and build web assets
+      run: make web-ci
+    - name: Check Go formatting and build binaries
+      run: |
+        set -e
+        make env fmt
+        git diff --exit-code
+        make build
+    - name: Run all tests
+      run: make alltest
+    - name: Check startup failure cleanup with race detector
+      run: go test -race ./server -run 'TestNewService(ReleasesListenersOnTransportFailure|ReleasesTCPMuxOnBindFailure)$' -count=10 -v
